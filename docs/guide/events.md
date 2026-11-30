@@ -57,6 +57,7 @@ import { BareEvent } from 'bare-engine';
 | `game_update` | `{ deltaTime }` |
 | `game_resize` | `{ prevWidth, prevHeight, newWidth, newHeight }` |
 | `game_pauseToggled`, `game_focusChange` | `boolean` |
+| `game_contextLost` | none. The WebGL context was lost (a browser often drops a hidden tab's). The engine can't rebuild what was on the GPU, so the page reloads once it's visible again. Save progress here. |
 | `game_objectAdded` | `{ gameObject, layer }` |
 | `game_objectRemoved` | the GameObject |
 | `scene_added`, `scene_removed` | `{ scene }` |

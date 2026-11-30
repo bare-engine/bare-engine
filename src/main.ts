@@ -148,9 +148,19 @@ export function StartBare(gameClass: SceneClass, options?: BareOptions): Promise
                 return false;
             }, false);
 
+            // NOTHING ON THE GPU SURVIVES A LOST CONTEXT AND THE ENGINE CAN'T REBUILD IT, SO THE PAGE RELOADS. A BROWSER
+            // OFTEN DROPS THE CONTEXT OF A HIDDEN TAB, SO IT WAITS UNTIL THE PLAYER IS BACK, AND THE GAME GETS A CHANCE
+            // TO SAVE FIRST
             rapid.canvas.addEventListener('webglcontextlost', function(event) {
                 event.preventDefault();
-                window.location.reload();
+                globalEvents.emit(BareEvent.game_contextLost);
+
+                const reloadIfVisible = () => {
+                    if (document.visibilityState === 'visible')
+                        window.location.reload();
+                };
+                reloadIfVisible();
+                document.addEventListener('visibilitychange', reloadIfVisible);
             }, false);
 
             // HANDLE FOCUS FEEDBACK
