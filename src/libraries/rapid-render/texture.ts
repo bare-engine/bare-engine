@@ -64,15 +64,21 @@ class TextureManager {
             return this.addTexture(new Texture(base))
         }
 
+        // a dropped request (a phone on a bad connection) usually works when asked again; the browser doesn't cache
+        // a failed one, so the retry makes a new request
+        const image = await this._fetchImage(url)
+            .catch(() => new Promise(resolve => setTimeout(resolve, 500)).then(() => this._fetchImage(url)))
+            .catch(e => { this._reportFailedImage(url); throw e; });
+
         try {
-            const image = await this._fetchImage(url);
             base = BaseTexture.fromSource(this.render, image, options);
             base.uid = url;
             this.cache.set(url, base);
 
             return this.addTexture(new Texture(base));
         } catch (e) {
-            console.error(`[TextureManager] Failed to load: ${url}`, e);
+            // the image came in, but making the GPU texture failed (eg a lost WebGL context)
+            console.error(`[TextureManager] Failed to create texture: ${url}; ${e instanceof Error ? e.message : String(e)}`);
             throw e;
         }
     }
@@ -157,6 +163,22 @@ class TextureManager {
             base.destroy(this.render.gl);
         }
         this.cache.clear();
+    }
+
+    /**
+     * Logs why an image didn't load, as one string, because error trackers (Poki's among them) record an object
+     * argument as `{}`. An `<img>` error carries no reason, so a fetch of the same URL tells them apart:
+     * `fetch=failed` is the network, a status like 404 is the server, and 200 means the image didn't decode.
+     * Nothing waits on it.
+     */
+    private async _reportFailedImage(url: string): Promise<void> {
+        const state = `online=${navigator.onLine}; visibility=${document.visibilityState}`;
+        let result = "fetch=failed";
+        try {
+            const response = await fetch(url, { cache: "no-store" });
+            result = `fetch=${response.status}; bytes=${(await response.blob()).size}`;
+        } catch { }
+        console.error(`[TextureManager] Failed to load: ${url}; ${state}; ${result}`);
     }
 
     private _fetchImage(url: string): Promise<HTMLImageElement> {
