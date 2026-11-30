@@ -164,18 +164,15 @@ export function createTexture(
 export function generateShader(fs: string, max: number, id = "vTextureId", uv = "uv", set = "return") {
     if (fs.includes("%TEXTURE_NUM%")) fs = fs.split("%TEXTURE_NUM%").join(max.toString())
     if (fs.includes("%GET_COLOR%")) {
-        let code = ""
-        for (let index = 0; index < max; index++) {
-            if (index == 0) {
-                code += `if(${id} == ${index})`
-            } else if (index == max - 1) {
-                code += `else`
-            } else {
-                code += `else if(${id} == ${index})`
-            }
-            code += `{${set} texture(uTextures[${index}], ${uv});}`
+        // GLSL can only index a sampler array with a constant, so the unit is picked with ifs. They split the range in
+        // half each time, so they nest log2(max) deep: a chain of `else if`s, one per unit, nests 31 deep on a GPU with
+        // 32 units, and ANGLE refused to compile that on one ("Expression too complex")
+        const pick = (from: number, to: number): string => {
+            if (to - from === 1) return `${set} texture(uTextures[${from}], ${uv});`
+            const middle = (from + to) >> 1
+            return `if(${id} < ${middle}){${pick(from, middle)}}else{${pick(middle, to)}}`
         }
-        fs = fs.split("%GET_COLOR%").join(code)
+        fs = fs.split("%GET_COLOR%").join(pick(0, max))
     }
     // the same for a texture unit given by an `int unit` and a `uv`, eg the sprite shader's clip image
     if (fs.includes("%GET_UNIT_COLOR%")) {
