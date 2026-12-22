@@ -41,20 +41,21 @@ export class SaveDataHandler
             if ((SaveData as any)[key] !== undefined)
                 continue;
 
-            if (value instanceof Set) {
-                (SaveData as any)[key] = new Set(value);
-                this.defaults.set(key, new Set(value));
-            } else if (value instanceof Map) {
-                (SaveData as any)[key] = new Map(value);
-                this.defaults.set(key, new Map(value));
-            } else if (typeof value === 'object' && value !== null) {
-                (SaveData as any)[key] = Helper.DeepCopy(value);
-                this.defaults.set(key, Helper.DeepCopy(value));
-            } else {
-                (SaveData as any)[key] = value;
-                this.defaults.set(key, value);
-            }
+            (SaveData as any)[key] = this.Copy(value);
+            this.defaults.set(key, this.Copy(value));
         }
+    }
+
+    // THE DEFAULTS ARE ALWAYS COPIED, SO WHAT THE GAME ADDS TO A Set, Map, LIST OR OBJECT DOESN'T END UP IN THEM
+    private static Copy(value: any): any
+    {
+        if (value instanceof Set)
+            return new Set(value);
+        if (value instanceof Map)
+            return new Map(value);
+        if (typeof value === 'object' && value !== null)
+            return Helper.DeepCopy(value);
+        return value;
     }
 
     public static InitDefaults()
@@ -65,18 +66,7 @@ export class SaveDataHandler
             if (typeof (SaveData as any)[key] === 'function' || key[0] === key[0].toUpperCase())
                 continue;
 
-            const value = (SaveData as any)[key];
-            
-            // Deep copy for objects
-            if (value instanceof Set) {
-                this.defaults.set(key, new Set(value));
-            } else if (value instanceof Map) {
-                this.defaults.set(key, new Map(value));
-            } else if (typeof value === 'object' && value !== null) {
-                this.defaults.set(key, Helper.DeepCopy(value));
-            } else {
-                this.defaults.set(key, value);
-            }
+            this.defaults.set(key, this.Copy((SaveData as any)[key]));
         }
     }
 
@@ -111,6 +101,10 @@ export class SaveDataHandler
             console.error(`SaveData wasn't saved (${error.name}): ${Math.round(json.length / 1024)} KB of save data. ${error.message}`);
             return false;
         }
+
+        // SaveDataHandler CAN BE USED BEFORE THE GAME STARTS, WHEN THERE'S NO bare TO SEND EVENTS WITH
+        if (window.bare)
+            globalEvents.emit(BareEvent.game_saved, { json });
 
         return true;
     }
@@ -151,11 +145,11 @@ export class SaveDataHandler
             return;
 
         const item = localStorage.getItem(this.GetStorageKey());
-        const save = item === null ? null : JSON.parse(item, SaveDataHandler.FromJson);
+        const save = item === null ? null : this.Parse(item);
 
         if (save === null)
             return;
-        
+
         for (const key in SaveData)
         {
             if (typeof (SaveData as any)[key] === 'function' || key[0] === key[0].toUpperCase())
@@ -163,7 +157,7 @@ export class SaveDataHandler
 
             const defaultValue = this.defaults.get(key);
             if (!Object.prototype.hasOwnProperty.call(save, key))
-                (SaveData as any)[key] = defaultValue;
+                (SaveData as any)[key] = this.Copy(defaultValue);
             else if (defaultValue instanceof Set)
                 (SaveData as any)[key] = new Set(save[key]);
             else if (defaultValue instanceof Map)
@@ -171,7 +165,25 @@ export class SaveDataHandler
             else
                 (SaveData as any)[key] = save[key];
         }
+    }
 
+    // A SAVE THAT CAN'T BE READ (CUT OFF, OR WRITTEN BY SOMETHING ELSE) SHOULDN'T KEEP THE GAME FROM STARTING
+    private static Parse(item: string): Record<string, any> | null
+    {
+        try
+        {
+            const save = JSON.parse(item, SaveDataHandler.FromJson);
+            if (typeof save === "object" && save !== null && !Array.isArray(save))
+                return save;
+
+            console.error("The save can't be read, so it's skipped: it isn't an object.");
+        }
+        catch (error)
+        {
+            console.error(`The save can't be read, so it's skipped: ${error}`);
+        }
+
+        return null;
     }
 
     static Clear()
@@ -185,17 +197,7 @@ export class SaveDataHandler
 
         // Reset all properties to their default values
         for (const [key, defaultValue] of this.defaults)
-        {
-            if (defaultValue instanceof Set) {
-                (SaveData as any)[key] = new Set(defaultValue);
-            } else if (defaultValue instanceof Map) {
-                (SaveData as any)[key] = new Map(defaultValue);
-            } else if (typeof defaultValue === 'object' && defaultValue !== null) {
-                (SaveData as any)[key] = Helper.DeepCopy(defaultValue);
-            } else {
-                (SaveData as any)[key] = defaultValue;
-            }
-        }
+            (SaveData as any)[key] = this.Copy(defaultValue);
     }
 }
 

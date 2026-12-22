@@ -58,6 +58,7 @@ import { BareEvent } from 'bare-engine';
 | `game_resize` | `{ prevWidth, prevHeight, newWidth, newHeight }` |
 | `game_pauseToggled`, `game_focusChange` | `boolean` |
 | `game_contextLost` | none. The WebGL context was lost (a browser often drops a hidden tab's). The engine can't rebuild what was on the GPU, so the page reloads once it's visible again. Save progress here. |
+| `game_saved` | `{ json }`, the text that was stored. Sent on `bare.globalEvents` after every successful `bare.storage.Save()`; see [Save Data](../reference/save-data#after-a-save) |
 | `game_objectAdded` | `{ gameObject, layer }` |
 | `game_objectRemoved` | the GameObject |
 | `scene_added`, `scene_removed` | `{ scene }` |

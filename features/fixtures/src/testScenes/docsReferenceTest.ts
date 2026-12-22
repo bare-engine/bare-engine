@@ -1,4 +1,4 @@
-import { CameraScaleMode, Color, Component, GameObject, SaveData, Scene, TweenTo, Vec2 } from "bare-engine";
+import { BareEvent, CameraScaleMode, Color, Component, GameObject, SaveData, Scene, TweenTo, Vec2 } from "bare-engine";
 import { Checks } from "./checks";
 
 // covers docs/reference: bare, objects, input, tweens, camera, scene-manager, level, save-data, math, globals
@@ -331,7 +331,10 @@ export class DocsReferenceTest extends Scene
         SaveData.docHighScore = 1200;
         SaveData.docUnlocked.add("level2");
         SaveData.docTimes.set("level1", 42);
+        let savedJson = "";
+        bare.globalEvents.once(BareEvent.game_saved, ({ json }) => { savedJson = json; });
         bare.storage.Save();
+        c.check(savedJson !== "" && savedJson === localStorage.getItem(bare.storage.GetStorageKey()), "Save should send game_saved with the stored text");
         SaveData.docHighScore = 1;
         SaveData.docUnlocked = new Set();
         SaveData.docTimes = new Map();
@@ -342,6 +345,18 @@ export class DocsReferenceTest extends Scene
         bare.storage.Clear();
         bare.storage.Load();
         c.check(SaveData.docHighScore === 0, "Clear should delete the save, so Load uses defaults: " + SaveData.docHighScore);
+        for (const broken of ['{"docHighScore":12', '5', 'null'])
+        {
+            localStorage.setItem(bare.storage.GetStorageKey(), broken);
+            bare.storage.Load();
+            c.check(SaveData.docHighScore === 0, "Load should skip a save it can't read: " + broken);
+        }
+        localStorage.setItem(bare.storage.GetStorageKey(), "{}");
+        bare.storage.Load();
+        SaveData.docUnlocked.add("level3");
+        bare.storage.Clear();
+        c.check(SaveData.docUnlocked.size === 0, "What's added to a field the save didn't have shouldn't end up in its default");
+        bare.storage.Clear();
 
         // --- math: Vec2
         const a = new Vec2(10, 20);

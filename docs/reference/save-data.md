@@ -75,7 +75,7 @@ Numbers, strings, booleans, objects, arrays, `Set` and `Map` are all supported. 
 
 | Method | Description |
 | --- | --- |
-| `bare.storage.Load()` | Read saved values, or use the defaults. |
+| `bare.storage.Load()` | Read saved values, or use the defaults. A save that can't be read is logged as an error and skipped; the next `Save()` replaces it. |
 | `bare.storage.Save()` | Write all values. Returns `false` when the browser refused, for example because the storage is full. |
 | `bare.storage.Clear()` | Delete the save. |
 | `bare.storage.SetDefaults(values)` | Add fields with default values. |
@@ -85,6 +85,18 @@ Numbers, strings, booleans, objects, arrays, `Set` and `Map` are all supported. 
 Saves are stored under your game's `gameId` from `package.json`, so games on the same domain don't overwrite each other.
 
 Everything is stored in one `localStorage` entry, and browsers allow about 5 MB per site. When a save doesn't fit, `Save()` logs an error and returns `false`; the previous save stays as it was. For big worlds, compress the data yourself, for example with `CompressionStream`.
+
+## After a save
+
+`game_saved` is sent on `bare.globalEvents` after every successful save, with the text that was stored. Use it to show a "saved" icon, or to keep a copy somewhere else:
+
+```ts
+bare.globalEvents.on(BareEvent.game_saved, ({ json }) => {
+    console.log(`Saved ${json.length} characters`);
+});
+```
+
+Don't call `bare.storage.Save()` in the listener: that sends the event again, without end.
 
 ## Saving destinations
 

@@ -396,6 +396,7 @@ const eventDefs = {
     game_objectRemoved: ev<GameObject>(),
     game_focusChange: ev<boolean>(),
     game_contextLost: ev<undefined>(),
+    game_saved: ev<{ json: string }>(),
     game_pauseToggled: ev<boolean>(),
     game_completeClear: ev<undefined>(),
     game_resize: ev<{ prevWidth: number; prevHeight: number; newWidth: number; newHeight: number }>(),
