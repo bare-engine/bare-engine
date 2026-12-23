@@ -258,7 +258,7 @@ export class Rapid {
         this.logicWidth = options.width ?? (this.physicsWidth / this.dpr);
         this.logicHeight = options.height ?? (this.physicsHeight / this.dpr);
 
-        this.resize(this.logicWidth, this.logicHeight, this.physicsWidth, this.physicsHeight);
+        this.resize(this.logicWidth, this.logicHeight, this.physicsWidth / this.dpr, this.physicsHeight / this.dpr);
 
         if (options.backgroundColor) {
             this.backgroundColor = options.backgroundColor;
