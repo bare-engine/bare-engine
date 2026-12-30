@@ -1,4 +1,4 @@
-import { BareEvent, CanvasScale, Scene } from "bare-engine";
+import { BareEvent, CanvasScale, Scene, TextObject } from "bare-engine";
 import { Checks } from "./checks";
 
 let resizedWhileFirstSceneStarts: boolean | undefined;
@@ -56,7 +56,8 @@ class ResizedWhileStarting extends Scene
 // grows on the side the window has room on, a left out height only keeps the width, integerScale scales by whole
 // numbers, scenes get OnResize with the new size, and a press at the window's corner lands on the game's corner.
 // also covers when OnResize runs: once per new size, only on started scenes, which catch up after an async OnStart,
-// the window's resize listener works while the first scene is still starting, and runs after a game's own from OnInit
+// the window's resize listener works while the first scene is still starting, and runs after a game's own from OnInit.
+// and a window without a size (an iframe that is still opening): text keeps a real width
 export class ResolutionTest extends Scene
 {
     checks = new Checks();
@@ -145,6 +146,28 @@ export class ResolutionTest extends Scene
         turning = false;
         delete (bare as any).GetViewportSize;
         c.check(this.resizeCount - beforeTurn === 1 && this.lastResize.join() === "200,400", `Turning the screen with a resize listener from OnInit should resize once, to 200×400, got ${this.resizeCount - beforeTurn} calls, last to ${this.lastResize}`);
+
+        // an iframe can be 0×0 while it opens: text made then, or already there, should have a real width
+        for (const resolution of [{ width: 400, height: 200 }, { pixelScale: 2 }, undefined])
+        {
+            const name = JSON.stringify(resolution) ?? "no resolution";
+            const makeText = () => this.AddGameObject(new TextObject(this, { text: "Hello", fontSize: 22, strokeThickness: 2 })) as TextObject;
+            bare.SetResolution(resolution);
+            const before = makeText();
+            const width = before.texture.width;
+
+            bare.GetViewportSize = () => ({ width: 0, height: 0 });
+            bare.SetResolution(resolution);
+            const during = makeText();
+            c.check(during.texture.width > 0 && during.texture.width < Infinity, `Text made in a 0×0 window (${name}) should have a real width, got ${during.texture.width}`);
+            c.check(near(before.texture.width, width), `Text should keep its width in a 0×0 window (${name}), expected ${width}, got ${before.texture.width}`);
+
+            delete (bare as any).GetViewportSize;
+            bare.SetResolution(resolution);
+            c.check(near(during.texture.width, width), `Text made in a 0×0 window (${name}) should be as wide as other text once there is a size, expected ${width}, got ${during.texture.width}`);
+            before.Remove();
+            during.Remove();
+        }
 
         bare.SetResolution(previous);
     }

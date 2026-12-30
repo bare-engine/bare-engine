@@ -219,6 +219,9 @@ export class ViewPort {
 				this.rapid.physicsHeight / viewHeight
 			);
 		}
+		// a canvas without a size (an iframe that is still opening) gives 0 or NaN, and text drawn at that has a NaN width:
+		// keep the last one until there is a size
+		if (!(resolution > 0 && resolution < Infinity)) resolution = this.resolution || 1
 		if (resolution != this.resolution) {
 			this.resolution = resolution
 			textureManager.texture.forEach(t => t.updateResolution())
